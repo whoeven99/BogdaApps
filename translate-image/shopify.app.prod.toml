@@ -37,5 +37,14 @@ url = "https://translateimageprod.onrender.com/api/storefront"
 subpath = "ciwi-image"
 prefix = "apps"
 
+# Storefront only: crawler-detection report endpoints in ciwi-api.js.
+# Omit App Proxy URL and theme extension assets (Shopify-hosted).
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = [
+  "https://springbackendprod.azurewebsites.net",
+  "https://springbackendservice-e3hgbjgqafb9cpdh.canadacentral-01.azurewebsites.net",
+]
+
 [pos]
 embedded = false

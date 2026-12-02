@@ -3800,7 +3800,7 @@ function resolveThemeDifferentProductsCardDisplay(rule, unitPrice) {
 function resolveThemeCompleteBundleCardDisplay(config, bar, index, unitPrice, anchorProduct) {
   const anchorPreview = anchorProduct
     ? {
-        image: anchorProduct.image || "https://via.placeholder.com/48",
+        image: anchorProduct.image || "",
         name: anchorProduct.title || "Current product",
       }
     : null;
