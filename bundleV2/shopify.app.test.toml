@@ -22,3 +22,11 @@ redirect_urls = [
   "https://bundlev2.onrender.com/auth/shopify/callback",
   "https://bundlev2.onrender.com/api/auth/callback"
 ]
+
+# Theme extension stays on-shop; web pixel posts analytics to the app host.
+# Omit theme extension assets (Shopify-hosted).
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = [
+  "https://bundlev2.onrender.com",
+]
