@@ -16,32 +16,32 @@ export type Scalars = {
    * Represents an [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601)-encoded date string.
    * For example, September 7, 2019 is represented as `"2019-07-16"`.
    */
-  Date: { input: any; output: any; }
+  Date: { input: string; output: string; }
   /**
    * Represents an [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601)-encoded date and time string.
    * For example, 3:50 pm on September 7, 2019 in the time zone of UTC (Coordinated Universal Time) is
    * represented as `"2019-09-07T15:50:00Z`".
    */
-  DateTime: { input: any; output: any; }
+  DateTime: { input: string; output: string; }
   /**
    * A subset of the [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601) format that
    * includes the date and time but not the timezone which is determined from context.
    *
    * For example, "2018-01-01T00:00:00".
    */
-  DateTimeWithoutTimezone: { input: any; output: any; }
+  DateTimeWithoutTimezone: { input: string; output: string; }
   /**
    * A signed decimal number, which supports arbitrary precision and is serialized as a string.
    *
    * Example values: `"29.99"`, `"29.999"`.
    */
-  Decimal: { input: any; output: any; }
+  Decimal: { input: string; output: string; }
   /**
    * A function-scoped handle to a refer a resource.
    * The Handle type appears in a JSON response as a String, but it is not intended to be human-readable.
    * Example value: `"10079785100"`
    */
-  Handle: { input: any; output: any; }
+  Handle: { input: string; output: string; }
   /**
    * A [JSON](https://www.json.org/json-en.html) object.
    *
@@ -57,13 +57,13 @@ export type Scalars = {
    *   }
    * }`
    */
-  JSON: { input: any; output: any; }
+  JSON: { input: unknown; output: unknown; }
   /**
    * A subset of the [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601) format that
    * includes the time but not the date or timezone which is determined from context.
    * For example, "05:43:21".
    */
-  TimeWithoutTimezone: { input: any; output: any; }
+  TimeWithoutTimezone: { input: string; output: string; }
   /**
    * Represents an [RFC 3986](https://datatracker.ietf.org/doc/html/rfc3986) and
    * [RFC 3987](https://datatracker.ietf.org/doc/html/rfc3987)-compliant URI string.
@@ -71,9 +71,9 @@ export type Scalars = {
    * For example, `"https://example.myshopify.com"` is a valid URL. It includes a scheme (`https`) and a host
    * (`example.myshopify.com`).
    */
-  URL: { input: any; output: any; }
+  URL: { input: string; output: string; }
   /** A void type that can be used to return a null value from a mutation. */
-  Void: { input: any; output: any; }
+  Void: { input: null; output: null; }
 };
 
 /** A discount code that is associated with a discount candidate. */
@@ -137,6 +137,8 @@ export type Cart = HasMetafields & {
    * gift wrapping requests, or custom product details. Attributes are stored as key-value pairs.
    */
   attribute?: Maybe<Attribute>;
+  /** The billing address associated with the cart. */
+  billingAddress?: Maybe<MailingAddress>;
   /**
    * Information about the customer that's interacting with the cart. It includes details such as the
    * customer's email and phone number, and the total amount of money the customer has spent in the store.
@@ -165,6 +167,8 @@ export type Cart = HasMetafields & {
    * instead.
    */
   deliveryGroups: Array<CartDeliveryGroup>;
+  /** The discounts that have been applied to the cart. */
+  discountApplications: Array<DiscountApplication>;
   /**
    * The items in a cart that the customer intends to purchase. A cart line is an entry in the
    * customer's cart that represents a single unit of a product variant. For example, if a customer adds two
@@ -184,6 +188,11 @@ export type Cart = HasMetafields & {
    * enables you to customize the checkout experience.
    */
   metafield?: Maybe<Metafield>;
+  /**
+   * A purchase order number associated with the cart, often used for B2B transactions
+   * to reference the buyer's internal purchase order.
+   */
+  poNumber?: Maybe<Scalars['String']['output']>;
   /** The physical location where a retail order is created or completed. */
   retailLocation?: Maybe<Location>;
 };
@@ -253,6 +262,8 @@ export type CartDeliveryGroup = {
    * can choose to have their orders shipped. Examples include express shipping or standard shipping.
    */
   deliveryOptions: Array<CartDeliveryOption>;
+  /** The discounts that have been applied to the delivery group. */
+  discountAllocations: Array<DiscountAllocation>;
   /** The type of merchandise in the delivery group. */
   groupType: CartDeliveryGroupType;
   /**
@@ -351,10 +362,17 @@ export type CartLine = {
    * the same t-shirt to their cart, then each size is represented as a separate cart line.
    */
   cost: CartLineCost;
+  /** The discounts that have been applied to the cart line. */
+  discountAllocations: Array<DiscountAllocation>;
   /** The ID of the cart line. */
   id: Scalars['ID']['output'];
   /** The item that the customer intends to purchase. */
   merchandise: Merchandise;
+  /**
+   * The [nested relationship](https://shopify.dev/docs/apps/build/product-merchandising/nested-cart-lines)
+   * between this line and its parent line, if any.
+   */
+  parentRelationship?: Maybe<CartLineParentRelationship>;
   /** The quantity of the item that the customer intends to purchase. */
   quantity: Scalars['Int']['output'];
   /**
@@ -399,7 +417,10 @@ export type CartLineCost = {
    * might receive through promotions or discounts.
    */
   subtotalAmount: MoneyV2;
-  /** The total cost of items in a cart. */
+  /**
+   * The total cost of items in a cart, after any line-level discounts included in the function's input.
+   * Order-level discounts aren't subtracted.
+   */
   totalAmount: MoneyV2;
 };
 
@@ -423,6 +444,29 @@ export type CartLineMinimumSubtotal = {
   ids: Array<Scalars['ID']['input']>;
   /** The minimum subtotal amount of the cart line to be eligible for a discount candidate in the shop's currency. */
   minimumAmount: Scalars['Decimal']['input'];
+};
+
+/** Represents the relationship between a cart line and its parent line. */
+export type CartLineParentRelationship = {
+  __typename?: 'CartLineParentRelationship';
+  /** The parent line in the relationship. */
+  parent: CartLine;
+};
+
+/**
+ * A cart line that is required for the discount candidate to be applicable. A cart line is an entry in the
+ * customer's cart that represents a single unit of a product variant. For example, if a customer adds two
+ * different sizes of the same t-shirt to their cart, then each size is represented as a separate cart line.
+ */
+export type CartLinePrerequisite = {
+  /** The ID of the prerequisite cart line. */
+  id: Scalars['ID']['input'];
+  /**
+   * The number of line items that are required for the discount candidate to be applicable.
+   *
+   * The value is validated against: > 0.
+   */
+  quantity: Scalars['Int']['input'];
 };
 
 /**
@@ -463,11 +507,17 @@ export type CartOperation =
    * An operation that selects which entered discount codes to accept. Use this to
    * validate discount codes from external systems.
    */
-  { enteredDiscountCodesAccept: EnteredDiscountCodesAcceptOperation; orderDiscountsAdd?: never; productDiscountsAdd?: never; }
+  { enteredDiscountCodesAccept: EnteredDiscountCodesAcceptOperation; enteredDiscountCodesReject?: never; orderDiscountsAdd?: never; productDiscountsAdd?: never; }
+  |  /**
+   * An operation that rejects entered discount codes with a custom message. Use
+   * this to conditionally reject discount codes based on business logic. This
+   * operation can only be used if the function is backed by an automatic discount.
+   */
+  { enteredDiscountCodesAccept?: never; enteredDiscountCodesReject: EnteredDiscountCodesRejectOperation; orderDiscountsAdd?: never; productDiscountsAdd?: never; }
   |  /** An operation that applies order discounts to a cart that share a selection strategy. */
-  { enteredDiscountCodesAccept?: never; orderDiscountsAdd: OrderDiscountsAddOperation; productDiscountsAdd?: never; }
+  { enteredDiscountCodesAccept?: never; enteredDiscountCodesReject?: never; orderDiscountsAdd: OrderDiscountsAddOperation; productDiscountsAdd?: never; }
   |  /** An operation that applies product discounts to a cart that share a selection strategy. */
-  { enteredDiscountCodesAccept?: never; orderDiscountsAdd?: never; productDiscountsAdd: ProductDiscountsAddOperation; };
+  { enteredDiscountCodesAccept?: never; enteredDiscountCodesReject?: never; orderDiscountsAdd?: never; productDiscountsAdd: ProductDiscountsAddOperation; };
 
 /**
  * Whether the product is in the specified collection.
@@ -562,6 +612,10 @@ export type CompanyLocation = HasMetafields & {
   metafield?: Maybe<Metafield>;
   /** The name of the company location. */
   name: Scalars['String']['output'];
+  /** The number of orders placed at this company location. */
+  ordersCount: Scalars['Int']['output'];
+  /** The total amount spent at this company location. */
+  totalSpent: MoneyV2;
   /**
    * The date and time ([ISO 8601 format](http://en.wikipedia.org/wiki/ISO_8601))
    * at which the company location was last modified.
@@ -1109,7 +1163,10 @@ export enum CurrencyCode {
   All = 'ALL',
   /** Armenian Dram (AMD). */
   Amd = 'AMD',
-  /** Netherlands Antillean Guilder. */
+  /**
+   * Netherlands Antillean Guilder.
+   * @deprecated Use `XCG` instead.
+   */
   Ang = 'ANG',
   /** Angolan Kwanza (AOA). */
   Aoa = 'AOA',
@@ -1422,6 +1479,8 @@ export enum CurrencyCode {
   Xaf = 'XAF',
   /** East Caribbean Dollar (XCD). */
   Xcd = 'XCD',
+  /** Caribbean Guilder (XCG). */
+  Xcg = 'XCG',
   /** West African CFA franc (XOF). */
   Xof = 'XOF',
   /** CFP Franc (XPF). */
@@ -1552,7 +1611,7 @@ export type DeliverableCartLine = {
    * object in Liquid.
    */
   attribute?: Maybe<Attribute>;
-  /** The ID of the cart line. */
+  /** The ID of the deliverable line. */
   id: Scalars['ID']['output'];
   /** The item that the customer intends to purchase. */
   merchandise: Merchandise;
@@ -1677,12 +1736,18 @@ export type DeliveryOperation =
    * Applies delivery discounts to a cart that share a method for determining which
    * shipping and delivery discounts to apply when multiple discounts are eligible.
    */
-  { deliveryDiscountsAdd: DeliveryDiscountsAddOperation; enteredDiscountCodesAccept?: never; }
+  { deliveryDiscountsAdd: DeliveryDiscountsAddOperation; enteredDiscountCodesAccept?: never; enteredDiscountCodesReject?: never; }
   |  /**
    * An operation that selects which entered discount codes to accept. Use this to
    * validate discount codes from external systems.
    */
-  { deliveryDiscountsAdd?: never; enteredDiscountCodesAccept: EnteredDiscountCodesAcceptOperation; };
+  { deliveryDiscountsAdd?: never; enteredDiscountCodesAccept: EnteredDiscountCodesAcceptOperation; enteredDiscountCodesReject?: never; }
+  |  /**
+   * An operation that rejects entered discount codes with a custom message. Use
+   * this to conditionally reject discount codes based on business logic. This
+   * operation can only be used if the function is backed by an automatic discount.
+   */
+  { deliveryDiscountsAdd?: never; enteredDiscountCodesAccept?: never; enteredDiscountCodesReject: EnteredDiscountCodesRejectOperation; };
 
 /**
  * A method for applying a discount to a delivery option within a delivery group.
@@ -1716,6 +1781,76 @@ export type DiscountMetafieldArgs = {
   namespace?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The discount application and the amount applied. */
+export type DiscountAllocation = {
+  __typename?: 'DiscountAllocation';
+  /** The discount that was applied. */
+  discountApplication: DiscountApplication;
+  /** The amount that was discounted. */
+  discountedAmount: MoneyV2;
+};
+
+/** Discount that has been applied to the cart. */
+export type DiscountApplication = HasMetafields & {
+  __typename?: 'DiscountApplication';
+  /** The method by which the discount's value is allocated to its entitled items. */
+  allocationMethod: DiscountApplicationAllocationMethod;
+  /**
+   * A [custom field](https://shopify.dev/docs/apps/build/custom-data) that stores additional information
+   * about a Shopify resource, such as products, orders, and
+   * [many more](https://shopify.dev/docs/api/admin-graphql/latest/enums/MetafieldOwnerType).
+   * Using [metafields with Shopify Functions](https://shopify.dev/docs/apps/build/functions/input-output/metafields-for-input-queries)
+   * enables you to customize the checkout experience.
+   */
+  metafield?: Maybe<Metafield>;
+  /** The lines on the cart targeted by the discount. */
+  targetSelection: DiscountApplicationTargetSelection;
+  /** The type of line (i.e. line item or shipping line) on a cart that the discount is applicable towards. */
+  targetType: DiscountApplicationTarget;
+  /** The total allocated amount of the discount across all items. */
+  totalAllocatedAmount: MoneyV2;
+  /** The value of the discount. */
+  value: PricingValue;
+};
+
+
+/** Discount that has been applied to the cart. */
+export type DiscountApplicationMetafieldArgs = {
+  key: Scalars['String']['input'];
+  namespace?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The method by which the discount's value is allocated onto its entitled lines. */
+export enum DiscountApplicationAllocationMethod {
+  /** The value is spread across all entitled lines. */
+  Across = 'ACROSS',
+  /** The value is applied onto every entitled line. */
+  Each = 'EACH'
+}
+
+/** The type of line on an order that the discount is applicable towards. */
+export enum DiscountApplicationTarget {
+  /** The discount applies onto line items. */
+  LineItem = 'LINE_ITEM',
+  /** The discount applies onto shipping lines. */
+  ShippingLine = 'SHIPPING_LINE'
+}
+
+/**
+ * The lines on the order to which the discount is applied, of the type defined by
+ * the discount application's `targetType`. For example, the value `ENTITLED`, combined with a `targetType` of
+ * `LINE_ITEM`, applies the discount on all line items that are entitled to the discount.
+ * The value `ALL`, combined with a `targetType` of `SHIPPING_LINE`, applies the discount on all shipping lines.
+ */
+export enum DiscountApplicationTargetSelection {
+  /** The discount is allocated onto all the lines. */
+  All = 'ALL',
+  /** The discount is allocated onto only the lines that it's entitled for. */
+  Entitled = 'ENTITLED',
+  /** The discount is allocated onto explicitly chosen lines. */
+  Explicit = 'EXPLICIT'
+}
+
 /**
  * The [discount class](https://help.shopify.com/manual/discounts/combining-discounts/discount-combinations)
  * that's used to control how discounts can be combined.
@@ -1747,10 +1882,38 @@ export type DiscountCode = {
   code: Scalars['String']['input'];
 };
 
+/** A discount code entered by the customer. */
+export type EnteredDiscountCode = {
+  __typename?: 'EnteredDiscountCode';
+  /** The discount code. */
+  code: Scalars['String']['output'];
+  /**
+   * Always check this value before you reject the code. If you reject a code that
+   * isn't rejectable, the Function result is invalid.
+   *
+   * This value is `false` when the Function is owned by a code discount. In a
+   * delivery target, it's also `false` when the code already applied a product or
+   * order discount.
+   */
+  rejectable: Scalars['Boolean']['output'];
+};
+
 /** An operation that selects which entered discount codes to accept. Use this to validate discount codes from external systems. */
 export type EnteredDiscountCodesAcceptOperation = {
   /** The list of discount codes to accept. */
   codes: Array<DiscountCode>;
+};
+
+/**
+ * An operation that rejects entered discount codes with a custom message. Use this
+ * to conditionally reject discount codes based on business logic. This operation
+ * can only be used if the function is backed by an automatic discount.
+ */
+export type EnteredDiscountCodesRejectOperation = {
+  /** The list of discount codes to reject. */
+  codes: Array<RejectedDiscountCode>;
+  /** The custom message to display to the customer when the discount codes are rejected. */
+  message: Scalars['String']['input'];
 };
 
 /** A fixed amount value. */
@@ -1906,13 +2069,12 @@ export type Input = {
    */
   discount: Discount;
   /**
-   * The discount codes that customers enter at checkout. Customers can enter codes
-   * as an array of strings, excluding gift cards. Codes aren't validated in any
-   * way other than to verify they aren't gift cards. This input is only available
-   * in the `cart.lines.discounts.generate.fetch` and
-   * `cart.delivery-options.discounts.generate.fetch` extension targets.
+   * Discount codes entered by the buyer at checkout, excluding gift cards. For
+   * cart.lines.discounts.generate.run and cart.delivery-options.discounts.generate.run targets, these
+   * discount codes are validated to ensure they are not deleted, maintain an active status, and are eligible
+   * for the current cart. For fetch targets, all entered discount codes are included, excluding gift cards.
    */
-  enteredDiscountCodes: Array<Scalars['String']['output']>;
+  enteredDiscountCodes: Array<EnteredDiscountCode>;
   /**
    * The result of the fetch target. Refer to [network access](https://shopify.dev/apps/build/functions/input-output/network-access/graphql)
    * for Shopify Functions. This input is only available in the
@@ -1977,7 +2139,7 @@ export enum LanguageCode {
   Bg = 'BG',
   /** Bambara. */
   Bm = 'BM',
-  /** Bangla. */
+  /** Bengali. */
   Bn = 'BN',
   /** Tibetan. */
   Bo = 'BO',
@@ -2187,7 +2349,7 @@ export enum LanguageCode {
   So = 'SO',
   /** Albanian. */
   Sq = 'SQ',
-  /** Serbian. */
+  /** Serbian (Latin). */
   Sr = 'SR',
   /** Sundanese. */
   Su = 'SU',
@@ -2341,7 +2503,8 @@ export type Localization = {
    */
   language: Language;
   /**
-   * The market of the active localized experience.
+   * The market that applies to the buyer's country. In cases where multiple
+   * markets match, this returns the most-specific country region market.
    * @deprecated This `market` field will be removed in a future version of the API.
    */
   market: Market;
@@ -2520,7 +2683,8 @@ export type MailingAddress = {
   /** The approximate longitude of the address. */
   longitude?: Maybe<Scalars['Float']['output']>;
   /**
-   * The market of the address.
+   * The market that applies to the address's country. In cases where multiple
+   * markets match, this returns the most-specific country region market.
    * @deprecated This `market` field will be removed in a future version of the API.
    */
   market?: Maybe<Market>;
@@ -2625,6 +2789,44 @@ export type Metafield = {
    * regardless of the [metafield's type](https://shopify.dev/apps/metafields/types).
    */
   value: Scalars['String']['output'];
+};
+
+/** An instance of custom structured data defined by a MetaobjectDefinition. */
+export type Metaobject = {
+  __typename?: 'Metaobject';
+  /** The field for an object key, or null if the key has no field definition. */
+  field?: Maybe<MetaobjectField>;
+  /** The unique handle of the metaobject, useful as a custom ID. */
+  handle: Scalars['String']['output'];
+  /** The type of the metaobject. */
+  type: Scalars['String']['output'];
+};
+
+
+/** An instance of custom structured data defined by a MetaobjectDefinition. */
+export type MetaobjectFieldArgs = {
+  key: Scalars['String']['input'];
+};
+
+/** Provides a field definition and the data value assigned to it. */
+export type MetaobjectField = {
+  __typename?: 'MetaobjectField';
+  /** The assigned field value in JSON format. */
+  jsonValue?: Maybe<Scalars['JSON']['output']>;
+  /** The object key of this field. */
+  key: Scalars['String']['output'];
+  /** The type of the field. */
+  type: Scalars['String']['output'];
+  /** The assigned field value, always stored as a string regardless of the field type. */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** The input fields for retrieving a metaobject by handle. */
+export type MetaobjectHandleInput = {
+  /** The handle of the metaobject to retrieve. */
+  handle: Scalars['String']['input'];
+  /** The type of the metaobject. Must match an existing metaobject definition type. */
+  type: Scalars['String']['input'];
 };
 
 /**
@@ -2769,6 +2971,16 @@ export type Percentage = {
    */
   value: Scalars['Decimal']['input'];
 };
+
+/** The percentage value of a discount. */
+export type PricingPercentageValue = {
+  __typename?: 'PricingPercentageValue';
+  /** The percentage value of the discount. */
+  value: Scalars['Decimal']['output'];
+};
+
+/** The price value for a discount application. */
+export type PricingValue = MoneyV2 | PricingPercentageValue;
 
 /**
  * The goods and services that merchants offer to customers. Products can include details such as
@@ -2917,6 +3129,8 @@ export type ProductDiscountCandidate = {
    * the notification displays the code instead.
    */
   message?: InputMaybe<Scalars['String']['input']>;
+  /** The items required for the discount candidate to be applicable. */
+  prerequisites?: InputMaybe<Array<ProductDiscountCandidatePrerequisite>>;
   /** The targets of the discount to be applied to a cart line. */
   targets: Array<ProductDiscountCandidateTarget>;
   /**
@@ -2945,6 +3159,15 @@ export type ProductDiscountCandidateFixedAmount = {
    */
   appliesToEachItem?: InputMaybe<Scalars['Boolean']['input']>;
 };
+
+/** The items required for the discount candidate to be applicable. */
+export type ProductDiscountCandidatePrerequisite =
+  /**
+   * A cart line that is required for the discount candidate to be applicable. A cart line is an entry in the
+   * customer's cart that represents a single unit of a product variant. For example, if a customer adds two
+   * different sizes of the same t-shirt to their cart, then each size is represented as a separate cart line.
+   */
+  { cartLine: CartLinePrerequisite; };
 
 /**
  * Defines discount candidates, which are cart lines that may be eligible for
@@ -3063,6 +3286,12 @@ export type PurchasingCompany = {
   location: CompanyLocation;
 };
 
+/** A discount code to be rejected. */
+export type RejectedDiscountCode = {
+  /** The discount code to reject. */
+  code: Scalars['String']['input'];
+};
+
 /** Represents how products and variants can be sold and purchased. */
 export type SellingPlan = HasMetafields & {
   __typename?: 'SellingPlan';
@@ -3151,6 +3380,11 @@ export type Shop = HasMetafields & {
    * enables you to customize the checkout experience.
    */
   metafield?: Maybe<Metafield>;
+  /**
+   * Fetch a specific Metaobject by one of its unique identifiers. Only app-owned
+   * metaobjects with the $app reserved prefix are accessible to functions.
+   */
+  metaobject?: Maybe<Metaobject>;
 };
 
 
@@ -3161,6 +3395,16 @@ export type Shop = HasMetafields & {
 export type ShopMetafieldArgs = {
   key: Scalars['String']['input'];
   namespace?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/**
+ * Information about the store, including the store's timezone setting
+ * and custom data stored in [metafields](https://shopify.dev/docs/apps/build/custom-data).
+ */
+export type ShopMetaobjectArgs = {
+  handle?: InputMaybe<MetaobjectHandleInput>;
+  id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Units of measurement for weight. */
@@ -3178,4 +3422,4 @@ export enum WeightUnit {
 export type CartInputVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CartInput = { __typename?: 'Input', triggeringDiscountCode?: string | null, cart: { __typename?: 'Cart', buyerIdentity?: { __typename?: 'BuyerIdentity', isAuthenticated: boolean, customer?: { __typename?: 'Customer', numberOfOrders: number, amountSpent: { __typename?: 'MoneyV2', amount: any }, hasTags: Array<{ __typename?: 'HasTagResponse', tag: string, hasTag: boolean }> } | null } | null, lines: Array<{ __typename?: 'CartLine', id: string, quantity: number, sellingPlanAllocation?: { __typename?: 'SellingPlanAllocation', sellingPlan: { __typename?: 'SellingPlan', id: string } } | null, cost: { __typename?: 'CartLineCost', amountPerQuantity: { __typename?: 'MoneyV2', amount: any } }, merchandise: { __typename: 'CustomProduct' } | { __typename: 'ProductVariant', id: string, product: { __typename?: 'Product', id: string } } }> }, localization: { __typename?: 'Localization', country: { __typename?: 'Country', isoCode: CountryCode }, market: { __typename?: 'Market', id: string } }, discount: { __typename?: 'Discount', discountClasses: Array<DiscountClass>, offersFromDiscountOwner?: { __typename?: 'Metafield', jsonValue: any } | null, offersShard1?: { __typename?: 'Metafield', jsonValue: any } | null } };
+export type CartInput = { __typename?: 'Input', triggeringDiscountCode?: string | null, cart: { __typename?: 'Cart', buyerIdentity?: { __typename?: 'BuyerIdentity', isAuthenticated: boolean, customer?: { __typename?: 'Customer', numberOfOrders: number, amountSpent: { __typename?: 'MoneyV2', amount: string }, hasTags: Array<{ __typename?: 'HasTagResponse', tag: string, hasTag: boolean }> } | null } | null, lines: Array<{ __typename?: 'CartLine', id: string, quantity: number, sellingPlanAllocation?: { __typename?: 'SellingPlanAllocation', sellingPlan: { __typename?: 'SellingPlan', id: string } } | null, cost: { __typename?: 'CartLineCost', amountPerQuantity: { __typename?: 'MoneyV2', amount: string } }, merchandise: { __typename: 'CustomProduct' } | { __typename: 'ProductVariant', id: string, product: { __typename?: 'Product', id: string } } }> }, localization: { __typename?: 'Localization', country: { __typename?: 'Country', isoCode: CountryCode }, market: { __typename?: 'Market', id: string } }, discount: { __typename?: 'Discount', discountClasses: Array<DiscountClass>, offersFromDiscountOwner?: { __typename?: 'Metafield', jsonValue: unknown } | null, offersShard1?: { __typename?: 'Metafield', jsonValue: unknown } | null } };

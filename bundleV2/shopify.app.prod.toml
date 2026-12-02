@@ -6,7 +6,7 @@ application_url = "https://bogdaapps-rh3r.onrender.com"
 embedded = true
 
 [webhooks]
-api_version = "2025-10"
+api_version = "2026-04"
 
   [[webhooks.subscriptions]]
   topics = [ "app/uninstalled" ]
